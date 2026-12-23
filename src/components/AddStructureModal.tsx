@@ -24,6 +24,45 @@ interface AddStructureModalProps {
   onCreated: () => void;
 }
 
+async function compressImage(file: File, maxDim = 1280, quality = 0.75): Promise<Blob> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      let { width, height } = img;
+      if (width > maxDim || height > maxDim) {
+        if (width > height) {
+          height = Math.round((height * maxDim) / width);
+          width = maxDim;
+        } else {
+          width = Math.round((width * maxDim) / height);
+          height = maxDim;
+        }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve(file);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, width, height);
+      canvas.toBlob(
+        (blob) => resolve(blob || file),
+        'image/jpeg',
+        quality
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(file);
+    };
+    img.src = url;
+  });
+}
+
 export default function AddStructureModal({
   userId,
   userEmail,
@@ -90,23 +129,23 @@ export default function AddStructureModal({
 
     setLoading(true);
     try {
-      const uploadedUrls: string[] = [];
+      const uploadedUrls = await Promise.all(
+        files.map(async (f, idx) => {
+          const compressed = await compressImage(f);
+          const filePath = `${userId}/${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}.jpg`;
+          const { error: uploadError } = await supabase.storage
+            .from('structure-images')
+            .upload(filePath, compressed, { contentType: 'image/jpeg' });
 
-      for (const f of files) {
-        const ext = f.name.split('.').pop() || 'jpg';
-        const filePath = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
-        const { error: uploadError } = await supabase.storage
-          .from('structure-images')
-          .upload(filePath, f);
+          if (uploadError) throw uploadError;
 
-        if (uploadError) throw uploadError;
+          const { data: publicData } = supabase.storage
+            .from('structure-images')
+            .getPublicUrl(filePath);
 
-        const { data: publicData } = supabase.storage
-          .from('structure-images')
-          .getPublicUrl(filePath);
-
-        uploadedUrls.push(publicData.publicUrl);
-      }
+          return publicData.publicUrl;
+        })
+      );
 
       const imageUrl = serializeImageUrls([...existingUrls, ...uploadedUrls]);
 
