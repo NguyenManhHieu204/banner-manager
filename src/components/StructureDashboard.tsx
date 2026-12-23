@@ -326,6 +326,7 @@ export default function StructureDashboard({
           userEmail={user.email}
           editingStructure={editingStructure}
           pickedCoords={pickedCoords}
+          onClearPickedCoords={() => setPickedCoords(null)}
           onRequestMapPick={() => {
             setShowAddModal(false);
             setPickMode(true);
@@ -333,8 +334,13 @@ export default function StructureDashboard({
           onClose={() => {
             setShowAddModal(false);
             setEditingStructure(null);
+            setPickedCoords(null);
           }}
-          onCreated={refreshData}
+          onCreated={() => {
+            setPickedCoords(null);
+            setEditingStructure(null);
+            refreshData();
+          }}
         />
       )}
     </div>

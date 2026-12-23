@@ -16,6 +16,7 @@ interface AddStructureModalProps {
   userEmail: string;
   editingStructure?: Structure | null;
   pickedCoords: { lat: number; lng: number } | null;
+  onClearPickedCoords: () => void;
   onRequestMapPick: () => void;
   onClose: () => void;
   onCreated: () => void;
@@ -26,6 +27,7 @@ export default function AddStructureModal({
   userEmail,
   editingStructure,
   pickedCoords,
+  onClearPickedCoords,
   onRequestMapPick,
   onClose,
   onCreated,
@@ -60,6 +62,7 @@ export default function AddStructureModal({
       (pos) => {
         setLat(pos.coords.latitude.toFixed(6));
         setLng(pos.coords.longitude.toFixed(6));
+        onClearPickedCoords();
         setError(null);
       },
       () => {
