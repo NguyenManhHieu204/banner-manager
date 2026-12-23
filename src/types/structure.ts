@@ -60,3 +60,25 @@ export const STATUS_META: Record<
     badgeClass: 'bg-rose-100 text-rose-800',
   },
 };
+
+export function parseImageUrls(value: string | null | undefined): string[] {
+  if (!value) return [];
+  const trimmed = value.trim();
+  if (trimmed.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) {
+        return parsed.filter((u): u is string => typeof u === 'string' && u.length > 0);
+      }
+    } catch {
+      // Fallback to single URL
+    }
+  }
+  return [trimmed];
+}
+
+export function serializeImageUrls(urls: string[]): string | null {
+  if (urls.length === 0) return null;
+  if (urls.length === 1) return urls[0];
+  return JSON.stringify(urls.slice(0, 5));
+}

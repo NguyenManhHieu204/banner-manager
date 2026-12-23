@@ -8,6 +8,8 @@ import {
   Structure,
   StructureCategory,
   StructureStatus,
+  parseImageUrls,
+  serializeImageUrls,
 } from '@/types/structure';
 import { X, Crosshair, Upload, MapPin } from 'lucide-react';
 
@@ -49,7 +51,10 @@ export default function AddStructureModal({
   const [lng, setLng] = useState(
     pickedCoords?.lng?.toString() || editingStructure?.longitude?.toString() || ''
   );
-  const [file, setFile] = useState<File | null>(null);
+  const [existingUrls, setExistingUrls] = useState<string[]>(
+    parseImageUrls(editingStructure?.image_url)
+  );
+  const [files, setFiles] = useState<File[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -85,14 +90,14 @@ export default function AddStructureModal({
 
     setLoading(true);
     try {
-      let imageUrl: string | null = editingStructure?.image_url || null;
+      const uploadedUrls: string[] = [];
 
-      if (file) {
-        const ext = file.name.split('.').pop() || 'jpg';
-        const filePath = `${userId}/${Date.now()}.${ext}`;
+      for (const f of files) {
+        const ext = f.name.split('.').pop() || 'jpg';
+        const filePath = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
         const { error: uploadError } = await supabase.storage
           .from('structure-images')
-          .upload(filePath, file);
+          .upload(filePath, f);
 
         if (uploadError) throw uploadError;
 
@@ -100,8 +105,10 @@ export default function AddStructureModal({
           .from('structure-images')
           .getPublicUrl(filePath);
 
-        imageUrl = publicData.publicUrl;
+        uploadedUrls.push(publicData.publicUrl);
       }
+
+      const imageUrl = serializeImageUrls([...existingUrls, ...uploadedUrls]);
 
       if (editingStructure) {
         const { error: updateError } = await supabase
@@ -274,17 +281,63 @@ export default function AddStructureModal({
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Hình ảnh hiện trạng</label>
-            <label className="flex items-center justify-center gap-2 w-full py-3 px-4 border-2 border-dashed border-slate-300 rounded-lg cursor-pointer hover:border-emerald-500 text-sm text-slate-600">
-              <Upload className="w-4 h-4" />
-              <span>{file ? file.name : 'Chọn hoặc chụp ảnh...'}</span>
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => setFile(e.target.files?.[0] || null)}
-              />
+            <label className="block text-sm font-medium text-slate-700 mb-1">
+              Hình ảnh hiện trạng ({existingUrls.length + files.length}/5)
             </label>
+
+            {(existingUrls.length > 0 || files.length > 0) && (
+              <div className="grid grid-cols-5 gap-2 mb-2">
+                {existingUrls.map((url, idx) => (
+                  <div key={url + idx} className="relative aspect-square rounded-lg overflow-hidden border border-slate-200">
+                    <img src={url} alt="" className="w-full h-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => setExistingUrls((prev) => prev.filter((_, i) => i !== idx))}
+                      className="absolute top-0.5 right-0.5 bg-slate-900/70 text-white rounded-full p-0.5"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+                {files.map((f, idx) => (
+                  <div key={f.name + idx} className="relative aspect-square rounded-lg overflow-hidden border border-emerald-300 bg-emerald-50">
+                    <img
+                      src={URL.createObjectURL(f)}
+                      alt=""
+                      className="w-full h-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setFiles((prev) => prev.filter((_, i) => i !== idx))}
+                      className="absolute top-0.5 right-0.5 bg-slate-900/70 text-white rounded-full p-0.5"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {existingUrls.length + files.length < 5 && (
+              <label className="flex items-center justify-center gap-2 w-full py-3 px-4 border-2 border-dashed border-slate-300 rounded-lg cursor-pointer hover:border-emerald-500 text-sm text-slate-600">
+                <Upload className="w-4 h-4" />
+                <span>Chọn hoặc chụp thêm ảnh (tối đa 5)...</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="hidden"
+                  onChange={(e) => {
+                    const selected = Array.from(e.target.files || []);
+                    const remaining = 5 - (existingUrls.length + files.length);
+                    if (selected.length > 0 && remaining > 0) {
+                      setFiles((prev) => [...prev, ...selected.slice(0, remaining)]);
+                    }
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            )}
           </div>
 
           <div className="flex justify-end gap-2 pt-2">

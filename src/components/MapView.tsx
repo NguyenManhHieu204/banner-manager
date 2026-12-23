@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { CATEGORY_META, STATUS_META, Structure } from '@/types/structure';
+import { CATEGORY_META, STATUS_META, Structure, parseImageUrls } from '@/types/structure';
 
 interface MapViewProps {
   structures: Structure[];
@@ -113,8 +113,9 @@ export default function MapView({
       });
 
       const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${item.latitude},${item.longitude}`;
-      const imageHtml = item.image_url
-        ? `<img src="${item.image_url}" alt="${item.title}" style="width:100%;max-height:130px;object-fit:cover;border-radius:6px;margin-top:6px;" />`
+      const firstImage = parseImageUrls(item.image_url)[0];
+      const imageHtml = firstImage
+        ? `<img src="${firstImage}" alt="${item.title}" style="width:100%;max-height:130px;object-fit:cover;border-radius:6px;margin-top:6px;" />`
         : '';
 
       const popupHtml = `

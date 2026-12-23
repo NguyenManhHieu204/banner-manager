@@ -10,6 +10,7 @@ import {
   STATUS_META,
   Structure,
   StructureCategory,
+  parseImageUrls,
 } from '@/types/structure';
 import AddStructureModal from './AddStructureModal';
 import {
@@ -21,6 +22,7 @@ import {
   LogOut,
   Trash2,
   Pencil,
+  X,
 } from 'lucide-react';
 
 const MapView = dynamic(() => import('./MapView'), {
@@ -52,6 +54,7 @@ export default function StructureDashboard({
   const [search, setSearch] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingStructure, setEditingStructure] = useState<Structure | null>(null);
+  const [galleryStructure, setGalleryStructure] = useState<Structure | null>(null);
   const [pickMode, setPickMode] = useState(false);
   const [pickedCoords, setPickedCoords] = useState<{ lat: number; lng: number } | null>(null);
 
@@ -205,6 +208,8 @@ export default function StructureDashboard({
                 const status = STATUS_META[item.status];
                 const isSelected = item.id === selectedId;
                 const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${item.latitude},${item.longitude}`;
+                const imageUrls = parseImageUrls(item.image_url);
+                const firstImage = imageUrls[0];
 
                 return (
                   <div
@@ -215,12 +220,27 @@ export default function StructureDashboard({
                     }`}
                   >
                     <div className="flex gap-3">
-                      {item.image_url ? (
-                        <img
-                          src={item.image_url}
-                          alt={item.title}
-                          className="w-16 h-16 rounded-lg object-cover shrink-0 border border-slate-200"
-                        />
+                      {firstImage ? (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setGalleryStructure(item);
+                          }}
+                          className="relative w-16 h-16 rounded-lg overflow-hidden shrink-0 border border-slate-200 group"
+                          title="Xem tất cả ảnh"
+                        >
+                          <img
+                            src={firstImage}
+                            alt={item.title}
+                            className="w-full h-full object-cover"
+                          />
+                          {imageUrls.length > 1 && (
+                            <span className="absolute bottom-0.5 right-0.5 bg-slate-900/75 text-white text-[10px] font-semibold px-1.5 py-0.5 rounded">
+                              +{imageUrls.length - 1}
+                            </span>
+                          )}
+                        </button>
                       ) : (
                         <div className="w-16 h-16 rounded-lg bg-slate-100 flex items-center justify-center shrink-0 text-slate-400">
                           <MapPin className="w-5 h-5" />
@@ -319,6 +339,44 @@ export default function StructureDashboard({
           />
         </main>
       </div>
+
+      {galleryStructure && (
+        <div
+          onClick={() => setGalleryStructure(null)}
+          className="fixed inset-0 z-[2100] bg-slate-900/80 flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5"
+          >
+            <div className="flex items-center justify-between mb-3">
+              <div>
+                <h3 className="font-bold text-slate-900">{galleryStructure.title}</h3>
+                {galleryStructure.description && (
+                  <p className="text-xs text-slate-500 mt-0.5">{galleryStructure.description}</p>
+                )}
+              </div>
+              <button
+                onClick={() => setGalleryStructure(null)}
+                className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {parseImageUrls(galleryStructure.image_url).map((url, idx) => (
+                <a key={url + idx} href={url} target="_blank" rel="noopener noreferrer">
+                  <img
+                    src={url}
+                    alt={`${galleryStructure.title} ${idx + 1}`}
+                    className="w-full h-56 object-cover rounded-xl border border-slate-200"
+                  />
+                </a>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {showAddModal && user && (
         <AddStructureModal
