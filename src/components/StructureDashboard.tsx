@@ -20,6 +20,7 @@ import {
   LogIn,
   LogOut,
   Trash2,
+  Pencil,
 } from 'lucide-react';
 
 const MapView = dynamic(() => import('./MapView'), {
@@ -50,6 +51,7 @@ export default function StructureDashboard({
   const [categoryFilter, setCategoryFilter] = useState<StructureCategory | 'all'>('all');
   const [search, setSearch] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
+  const [editingStructure, setEditingStructure] = useState<Structure | null>(null);
   const [pickMode, setPickMode] = useState(false);
   const [pickedCoords, setPickedCoords] = useState<{ lat: number; lng: number } | null>(null);
 
@@ -111,6 +113,8 @@ export default function StructureDashboard({
             <>
               <button
                 onClick={() => {
+                  setEditingStructure(null);
+                  setPickedCoords(null);
                   setPickMode(false);
                   setShowAddModal(true);
                 }}
@@ -229,16 +233,30 @@ export default function StructureDashboard({
                             {item.title}
                           </h3>
                           {user?.id === item.user_id && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleDelete(item.id);
-                              }}
-                              className="text-slate-400 hover:text-rose-600 p-1"
-                              title="Xóa"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setEditingStructure(item);
+                                  setPickedCoords(null);
+                                  setShowAddModal(true);
+                                }}
+                                className="text-slate-400 hover:text-emerald-600 p-1"
+                                title="Chỉnh sửa / Cập nhật ảnh"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDelete(item.id);
+                                }}
+                                className="text-slate-400 hover:text-rose-600 p-1"
+                                title="Xóa"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
                           )}
                         </div>
 
@@ -306,12 +324,16 @@ export default function StructureDashboard({
         <AddStructureModal
           userId={user.id}
           userEmail={user.email}
+          editingStructure={editingStructure}
           pickedCoords={pickedCoords}
           onRequestMapPick={() => {
             setShowAddModal(false);
             setPickMode(true);
           }}
-          onClose={() => setShowAddModal(false)}
+          onClose={() => {
+            setShowAddModal(false);
+            setEditingStructure(null);
+          }}
           onCreated={refreshData}
         />
       )}

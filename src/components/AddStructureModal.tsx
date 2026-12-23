@@ -2,12 +2,19 @@
 
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { CATEGORY_META, STATUS_META, StructureCategory, StructureStatus } from '@/types/structure';
+import {
+  CATEGORY_META,
+  STATUS_META,
+  Structure,
+  StructureCategory,
+  StructureStatus,
+} from '@/types/structure';
 import { X, Crosshair, Upload, MapPin } from 'lucide-react';
 
 interface AddStructureModalProps {
   userId: string;
   userEmail: string;
+  editingStructure?: Structure | null;
   pickedCoords: { lat: number; lng: number } | null;
   onRequestMapPick: () => void;
   onClose: () => void;
@@ -17,6 +24,7 @@ interface AddStructureModalProps {
 export default function AddStructureModal({
   userId,
   userEmail,
+  editingStructure,
   pickedCoords,
   onRequestMapPick,
   onClose,
@@ -24,13 +32,21 @@ export default function AddStructureModal({
 }: AddStructureModalProps) {
   const supabase = createClient();
 
-  const [title, setTitle] = useState('');
-  const [category, setCategory] = useState<StructureCategory>('bang_ron');
-  const [status, setStatus] = useState<StructureStatus>('tot');
-  const [address, setAddress] = useState('');
-  const [description, setDescription] = useState('');
-  const [lat, setLat] = useState(pickedCoords?.lat?.toString() || '');
-  const [lng, setLng] = useState(pickedCoords?.lng?.toString() || '');
+  const [title, setTitle] = useState(editingStructure?.title || '');
+  const [category, setCategory] = useState<StructureCategory>(
+    editingStructure?.category || 'bang_ron'
+  );
+  const [status, setStatus] = useState<StructureStatus>(
+    editingStructure?.status || 'tot'
+  );
+  const [address, setAddress] = useState(editingStructure?.address || '');
+  const [description, setDescription] = useState(editingStructure?.description || '');
+  const [lat, setLat] = useState(
+    pickedCoords?.lat?.toString() || editingStructure?.latitude?.toString() || ''
+  );
+  const [lng, setLng] = useState(
+    pickedCoords?.lng?.toString() || editingStructure?.longitude?.toString() || ''
+  );
   const [file, setFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,7 +82,7 @@ export default function AddStructureModal({
 
     setLoading(true);
     try {
-      let imageUrl: string | null = null;
+      let imageUrl: string | null = editingStructure?.image_url || null;
 
       if (file) {
         const ext = file.name.split('.').pop() || 'jpg';
@@ -84,20 +100,39 @@ export default function AddStructureModal({
         imageUrl = publicData.publicUrl;
       }
 
-      const { error: insertError } = await supabase.from('structures').insert({
-        title,
-        category,
-        status,
-        address: address || null,
-        description: description || null,
-        latitude: parsedLat,
-        longitude: parsedLng,
-        image_url: imageUrl,
-        user_id: userId,
-        user_email: userEmail,
-      });
+      if (editingStructure) {
+        const { error: updateError } = await supabase
+          .from('structures')
+          .update({
+            title,
+            category,
+            status,
+            address: address || null,
+            description: description || null,
+            latitude: parsedLat,
+            longitude: parsedLng,
+            image_url: imageUrl,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', editingStructure.id);
 
-      if (insertError) throw insertError;
+        if (updateError) throw updateError;
+      } else {
+        const { error: insertError } = await supabase.from('structures').insert({
+          title,
+          category,
+          status,
+          address: address || null,
+          description: description || null,
+          latitude: parsedLat,
+          longitude: parsedLng,
+          image_url: imageUrl,
+          user_id: userId,
+          user_email: userEmail,
+        });
+
+        if (insertError) throw insertError;
+      }
 
       onCreated();
       onClose();
@@ -116,7 +151,9 @@ export default function AddStructureModal({
     <div className="fixed inset-0 z-[2000] bg-slate-900/50 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-bold text-slate-900">Thêm vị trí mới</h2>
+          <h2 className="text-lg font-bold text-slate-900">
+            {editingStructure ? 'Chỉnh sửa vị trí' : 'Thêm vị trí mới'}
+          </h2>
           <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
             <X className="w-5 h-5" />
           </button>
@@ -260,7 +297,11 @@ export default function AddStructureModal({
               disabled={loading}
               className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium disabled:opacity-60"
             >
-              {loading ? 'Đang lưu...' : 'Lưu vị trí'}
+              {loading
+                ? 'Đang lưu...'
+                : editingStructure
+                  ? 'Cập nhật'
+                  : 'Lưu vị trí'}
             </button>
           </div>
         </form>
