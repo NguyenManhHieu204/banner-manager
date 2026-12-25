@@ -22,7 +22,7 @@ export default function LoginPage() {
     setMessage(null);
 
     try {
-      const normalizedEmail = email.trim() === '1' ? 'admin1@banner.local' : email.trim();
+      const normalizedEmail = email.trim() === '1' ? 'banner.admin1@gmail.com' : email.trim();
       const normalizedPassword =
         email.trim() === '1' && password === '1' ? '111111' : password;
 
